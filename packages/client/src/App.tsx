@@ -37,7 +37,7 @@ function App() {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
                prompt: input,
-               conversationId: conversationId // send the ID
+               conversationId: conversationId || undefined// send the ID
             })
          })
          

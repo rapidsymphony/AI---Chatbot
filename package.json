@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/pg": "^8.16.0",
     "concurrently": "^9.2.1",
     "prettier": "^3.7.4"
   },
@@ -17,5 +18,8 @@
   },
   "workspaces": [
     "packages/*"
-  ]
+  ],
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
 }
