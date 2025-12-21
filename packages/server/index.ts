@@ -2,6 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { randomUUID } from "crypto"; // Built-in node module for unique IDs
+import z from 'zod';
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 dotenv.config();
@@ -26,7 +27,20 @@ app.listen(port, ()=>{
 // Add the type annotation after the variable name
 const conversations = new Map<string, ChatCompletionMessageParam[]>()
 
+const chatSchema = z.object({
+    prompt: z.string()
+    .trim()
+    .min(1,'prompt is required')
+    .max(1000, 'Prompt is too long. Max 1000 characters'),
+    conversationId: z.string().optional()
+      
+})
 app.post('/api/chat', async(req,res)=>{
+    const parseResult = chatSchema.safeParse(req.body);
+    if(!parseResult.success){
+        res.status(400).json(parseResult.error.format());
+        return;
+    }
     const {prompt, conversationId} = req.body;
     let currentId = conversationId
     let history : ChatCompletionMessageParam[];
@@ -61,7 +75,7 @@ app.post('/api/chat', async(req,res)=>{
         // Send the time back to Postman
         res.json({ 
             message: reply, 
-            converstaionId: currentId,
+            conversationId: currentId,
             debug_time: time 
         }); 
         // -----------------------------
