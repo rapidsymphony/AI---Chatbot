@@ -1,13 +1,16 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
+import cors from 'cors';
 import { randomUUID } from "crypto"; 
 import z from 'zod';
 import { pool } from './src/db'; // 1. Import the DB connection
+import { Messages } from 'openai/resources/chat/completions.mjs';
 
 dotenv.config();
 
 const app = express();
+app.use(cors());
 const port = process.env.PORT || 3001;
 app.use(express.json());
 
@@ -71,7 +74,7 @@ app.post('/api/chat', async(req, res) => {
             max_tokens: 100,
         });
 
-        const reply = response.choices[0]?.message.content || "";
+        const reply = response.choices[0]?.message.content || ""; //This is the AIs reply 
 
         // 6. SAVE AI REPLY: Insert into DB
         await pool.query(
@@ -94,6 +97,43 @@ app.post('/api/chat', async(req, res) => {
         res.status(500).json({ error: "Something went wrong" });
     }
 });
+//get a list of all past conversations
+app.get('/api/history', async(req, res)=> {
+    try{
+        //Finding all the unique converstaion Ids and the first msg for the title
+        const result = await pool.query(`
+            SELECT DISTINCT ON (conversation_id) conversation_id, content, created_at
+            FROM messages 
+            WHERE role = 'user' 
+            ORDER BY conversation_id, created_at ASC
+        `);
+
+        //sort them... newest first
+        const history = result.rows.sort((a, b) => b.created_at - a.created_at) 
+
+        //convert history into json format
+        res.json(history)
+    } catch(error){
+        console.error(error);
+        res.status(500).json({error: "Failed to fetch history"});
+    }
+});
+//Load a specific convo if clicked on
+app.get('/api/history/:id', async(req, res)=>{
+    const {id} = req.params;
+    try{
+        const result = await pool.query(
+            `SELECT role, content
+            FROM messages
+            WHERE conversation_id = $1
+            ORDER BY created_at ASC`, [id]
+        );
+        res.json(result.rows);
+    } catch(error){
+        console.error(error);
+        res.status(500).json({error: "Failed to fetch the convo"});
+    }
+})
 
 app.listen(port, () => {
     console.log("server is running on port http://localhost:" + port);
